@@ -537,7 +537,15 @@ findings include rules outside the taxonomy, showed a disagreement between the d
 and the code that the measurement corpus could not show, because it contains no such
 finding. Section 3.3 records it. The code was left as it is.
 
-**The human-readable report is Markdown only.** The design allowed Markdown or HTML.
+**The HTML report came after the evaluation.** The design allowed Markdown or HTML, and
+the evaluation was run with Markdown only. A dashboard was added afterwards, with the
+command: one self-contained HTML page per scan, showing the same payload folded to one
+row per resource, with every finding and its explanation lines behind each row. It
+computes nothing the payload does not already hold, it loads nothing from a network, and
+everything it shows that was read from a scanned file is escaped. A demonstration kit
+under `demo/` runs four live scans and opens their dashboards, and tests hold the kit's
+context files and its written walkthrough to the tool, so that neither can drift from it.
+Like the command, the dashboard produced no result reported in this dissertation.
 
 **Helm charts are not rendered.** Templates that are not valid YAML are classified
 unparseable and their findings keep an unresolved identity. Rendering them first would

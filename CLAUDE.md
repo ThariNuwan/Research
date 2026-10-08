@@ -72,10 +72,11 @@ Evaluation metrics: **normalization/retention coverage** (not detection accuracy
 S0, S1, S2, S3a, S3b and S4 complete. **S5 (the independent evaluation harness and its
 first results), S6's sensitivity analysis and S3c (auto-inference) are done, and were merged
 into `main` by fast-forward on 2026-10-07** after the pre-merge review recorded below; all
-three are recorded below. `main` is ahead of `origin/main` by everything since `e5bdd63` and **has not been
-pushed**. The work was done on branch `s5-evaluation-harness`, which no longer exists
-locally; `origin` holds a copy of it at `c1b47b3` (the remote-tracking reflog records that
-push on 2026-10-07), four commits short of what was merged. **Every sub-project that produces a result is now built.** What remains is **the
+three are recorded below. **The project author pushed `main` to `origin` on 2026-10-08**
+(the reflog records pushes at `f982d0a` and `a0ce99f`), so GitHub holds everything up to
+that point; an agent session still pushes nothing unless asked. The work was done on branch
+`s5-evaluation-harness`, which no longer exists locally; `origin` also holds a stale copy
+of that branch at `c1b47b3`. **Every sub-project that produces a result is now built.** What remains is **the
 write-up** - all seven chapters are now drafted, so what is left is the author reading
 every cited source, citations for chapters 3 to 7, figures, front matter and assembly into
 the university template; the S4 handoff and
@@ -618,6 +619,24 @@ future session will get wrong without being told:
   resolves the folder first. `artifacts/demo/` holds scratch reports from live runs and
   ignores itself through its own `.gitignore`; nothing in it is a research artifact.
 
+**The dashboard and the demo kit (2026-10-08).** `--out DIR` now writes `dashboard.html`
+beside the JSON and Markdown: one self-contained page per scan (`scoring/dashboard.py`,
+with its CSS and JS as package files), one row per resource via `scoring/summary.py` - the
+fold `cli.by_resource` used to hold. `demo/` is the kit: two context files, a walkthrough
+(`demo/README.md`) and `run-demo.ps1`. Three things to keep true:
+
+- **The dashboard is a view, not a source.** It shows the payload and computes nothing. No
+  dissertation figure came from it. Rows and explanations are plain HTML (`<details>`); the
+  script only filters, so do not move content into the script.
+- **Everything from a scanned file is escaped**, and a test feeds it a hostile resource
+  name. Any new field added to the page must go through `_e`.
+- **The kit is tested against the tool.** `tests/test_demo_kit.py` parses every
+  `uv run iacrisk` line in the walkthrough with the CLI's own parser, checks every resource
+  the context files name exists in `corpus/authored`, pins the what-if result (public
+  bucket 21, private bucket 8) and runs the script for real where the scanners are
+  installed. A walkthrough command must start at column 0 to be checked.
+  `demo/context-as-evaluated.json` must stay equal to corpus v1's declarations.
+
 **The results overview page (2026-10-08, `docs/results-overview.html`).** One self-contained
 HTML page of the headline results, each beside its qualification, for the author, a
 supervisor or a viva. It is **generated** by `tools/overview/build.py` from the committed
@@ -664,8 +683,7 @@ RQ1. It adds no figure of its own, so a figure changed in chapters 3 to 6 must b
 there too.
 
 **The proposal arrived on 2026-10-08** as `docs/UoM_PG_Dip_Project_Jayathissa E.A.T.N.
-258243J_.pdf` (32 pages, May 2026; untracked - the author has not asked for it to be
-committed). It holds the research questions and objectives, and first drafts of chapters 1
+258243J_.pdf` (32 pages, May 2026; committed and pushed by the author in `a0ce99f`). It holds the research questions and objectives, and first drafts of chapters 1
 to 3. Three things about it a future session must know:
 
 - **Its reference list cannot be reused.** 47 entries, of which 20 are never cited. Of the
@@ -787,6 +805,8 @@ uv run python -m tools.overview.build     # the results page -> docs/results-ove
                                           # regenerate LAST: a test fails if the page is stale
 
 uv run iacrisk <folder>                   # LIVE: run the pinned scanners over a folder and rank
+.\demo\run-demo.ps1                       # the demonstration: four live scans, a dashboard each
+                                          # -> demo/output/ (git-ignored); -NoOpen skips the browser
                                           # --declared FILE | --infer, --out DIR, --top N
                                           # needs .\tools\bootstrap.ps1 to have run; writes nothing
                                           # without --out. Not how any reported result was produced.
