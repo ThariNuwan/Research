@@ -1,0 +1,22 @@
+{
+  "aws_iam_policy.s3_bucket_scope": {
+    "sensitivity": 3,
+    "criticality": 3
+  },
+  "aws_iam_policy.s3_account_scope": {
+    "sensitivity": 3,
+    "criticality": 3
+  },
+  "aws_iam_policy.unrestricted_scope": {
+    "sensitivity": 3,
+    "criticality": 3
+  },
+  "aws_s3_bucket.private_baseline": {
+    "sensitivity": 1,
+    "criticality": 1
+  },
+  "aws_s3_bucket.public_exposed": {
+    "sensitivity": 5,
+    "criticality": 5
+  }
+}

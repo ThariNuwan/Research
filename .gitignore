@@ -36,6 +36,8 @@ debug.log
 scratch/
 tmp/
 *.tmp
+# Dashboards and reports written by demo/run-demo.ps1.
+demo/output/
 
 # --- S0 toolchain (binaries and machine-specific paths are not artifacts) ---
 tools/bin/

@@ -531,6 +531,22 @@ def test_out_writes_the_full_report_as_json_and_markdown(
     assert str(out) in capsys.readouterr().out
 
 
+def test_out_also_writes_the_dashboard_and_says_where_it_is(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Catches the dashboard being left out of a report, or written from a different payload
+    than the JSON beside it: it must show the same resources at the same scores."""
+    out = tmp_path / "report"
+
+    assert _run(tmp_path, "--out", str(out)) == 0
+    page = (out / "dashboard.html").read_text(encoding="utf-8")
+    payload = json.loads((out / "priority-report.json").read_bytes())
+
+    for row in cli.by_resource(payload).ranked:
+        assert f'data-identity="{row.identity}" data-band="{row.band}"' in page
+    assert str(out / "dashboard.html") in capsys.readouterr().out
+
+
 def test_nothing_is_written_unless_out_is_given(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

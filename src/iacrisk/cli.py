@@ -33,11 +33,10 @@ import argparse
 import json
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from iacrisk import pipeline, rubric
+from iacrisk import pipeline
 from iacrisk.context.declared import load_declared
 from iacrisk.context.inferred import infer
 from iacrisk.context.kubernetes import build_body_index, lookup
@@ -49,8 +48,9 @@ from iacrisk.scanners.base import ScannerAdapter
 from iacrisk.scanners.checkov import CheckovAdapter
 from iacrisk.scanners.tfsec import TfsecAdapter
 from iacrisk.scanners.trivy import TrivyAdapter
-from iacrisk.scoring import emit
+from iacrisk.scoring import dashboard, emit
 from iacrisk.scoring.engine import FACTOR_ORDER
+from iacrisk.scoring.summary import ResourceRow, Summary, by_resource
 
 __all__ = [
     "InputError",
@@ -168,75 +168,6 @@ def analyse(
             inference=infer(tf_index, k8s_index) if infer_context else None,
         ),
     }
-
-
-@dataclass(frozen=True)
-class ResourceRow:
-    """One resource, at the finding that ranks it."""
-
-    identity: str
-    score: int
-    band: str
-    baseline_band: str
-    contributions: Mapping[str, int]
-    defaults: tuple[str, ...]
-    low_confidence: bool
-    findings: int
-    informational: int
-
-
-@dataclass(frozen=True)
-class Summary:
-    ranked: tuple[ResourceRow, ...]
-    informational_only: tuple[ResourceRow, ...]
-
-
-def _claimed(finding: Mapping[str, Any]) -> bool:
-    return not finding["unmapped"] and not finding["baseline_only_informational"]
-
-
-def by_resource(payload: Mapping[str, Any]) -> Summary:
-    """The ranked findings folded to one row per resource.
-
-    A resource ranks where its highest-scoring finding ranks, counting only findings the
-    framework makes a claim about - the rule the evaluation registered for a case. Findings
-    from a rule the taxonomy has never seen, and findings with no context block, are
-    counted on the row as `informational` and do not rank it. A resource with nothing else
-    is listed apart. `baseline_band` is the highest band scanner severity alone gives any
-    of the resource's ranking findings.
-    """
-    floor = {band.name: band.minimum for band in rubric.bands()}
-    groups: dict[str, list[Mapping[str, Any]]] = {}
-    for finding in payload["findings"]:
-        groups.setdefault(finding["resource_identity"], []).append(finding)
-
-    ranked: list[ResourceRow] = []
-    informational_only: list[ResourceRow] = []
-    for identity, members in groups.items():
-        claimed = [f for f in members if _claimed(f)]
-        ranking = claimed or members
-        top = max(ranking, key=lambda f: f["score"])
-        row = ResourceRow(
-            identity=identity,
-            score=top["score"],
-            band=top["band"],
-            baseline_band=max((f["baseline_band"] for f in ranking), key=floor.__getitem__),
-            contributions=dict(top["contributions"]),
-            defaults=tuple(
-                key
-                for key in FACTOR_ORDER
-                if top["factor_states"].get(key, "resolved") != "resolved"
-            ),
-            low_confidence=bool(top["low_confidence"]),
-            findings=len(members),
-            informational=len(members) - len(claimed),
-        )
-        (ranked if claimed else informational_only).append(row)
-
-    def order(row: ResourceRow) -> tuple[int, str]:
-        return (-row.score, row.identity)
-
-    return Summary(tuple(sorted(ranked, key=order)), tuple(sorted(informational_only, key=order)))
 
 
 def _positive(text: str) -> int:
@@ -366,7 +297,10 @@ def render_summary(payload: Mapping[str, Any], top: int, declared_count: int) ->
 
 
 def write_report(payload: Mapping[str, Any], out: Path) -> None:
-    """Every finding with its explanation lines, as JSON and as the Markdown rendered from it."""
+    """Every finding with its explanation lines: the JSON, and the two views rendered from it.
+
+    `dashboard.html` is the one to open; `priority-report.md` is the same content as text.
+    """
     out.mkdir(parents=True, exist_ok=True)
     (out / "priority-report.json").write_text(
         json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n"
@@ -374,6 +308,7 @@ def write_report(payload: Mapping[str, Any], out: Path) -> None:
     (out / "priority-report.md").write_text(
         emit.render_markdown(dict(payload)), encoding="utf-8", newline="\n"
     )
+    (out / "dashboard.html").write_text(dashboard.render(payload), encoding="utf-8", newline="\n")
 
 
 def main(argv: Sequence[str] | None = None, *, scan: Scan = live_scan) -> int:
@@ -400,4 +335,5 @@ def main(argv: Sequence[str] | None = None, *, scan: Scan = live_scan) -> int:
     if args.out is not None:
         write_report(payload, args.out)
         print(f"\nfull report  {args.out}")
+        print(f"dashboard    {args.out / 'dashboard.html'}")
     return 0
